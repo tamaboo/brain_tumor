@@ -14,7 +14,6 @@ Result codes
     SKIP  the test could not be carried out (reason shown); it is NOT counted as passed
 """
 import contextlib
-import importlib.util
 import io
 import json
 import os
@@ -31,18 +30,7 @@ from PIL import Image
 # =============================================================================
 HERE = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("PROJECT", HERE.parent))
-sys.path.insert(0, str(ROOT))          # required so that the 'admin' package can be imported
-
-
-def find(*candidates: str) -> Path:
-    for rel in candidates:
-        if (ROOT / rel).exists():
-            return ROOT / rel
-    raise FileNotFoundError(candidates[0])
-
-
-AUTH_PATH = find("admin/auth.py", "auth.py")
-PASIEN_PATH = find("admin/manajemen_pasien.py", "manajemen_pasien.py")
+sys.path.insert(0, str(ROOT))          # makes the packages components/, public/ and staff/ importable
 
 # Notebook of the final (leakage-free) experiment; the old notebook is used only as a fallback
 NOTEBOOK_NAMES = ["Klasifikasi_Tumor_Otak_EfficientNetB2_LeakageFree.ipynb",
@@ -113,12 +101,12 @@ sys.modules["keras"] = types.ModuleType("keras")
 sys.modules["keras.models"] = keras_models
 sys.modules.setdefault("pandas", types.ModuleType("pandas"))
 
-# --- Language dictionary of the application
-kamus = types.ModuleType("navbar.kamus_bahasa")
+# --- Language dictionary of the application (components/kamus_bahasa.py)
+kamus = types.ModuleType("components.kamus_bahasa")
 kamus.t = lambda key, **kw: key
 kamus.get_lang = lambda: "en"
-sys.modules["navbar"] = types.ModuleType("navbar")
-sys.modules["navbar.kamus_bahasa"] = kamus
+sys.modules["components"] = types.ModuleType("components")
+sys.modules["components.kamus_bahasa"] = kamus
 
 # --- Supabase (in-memory tables)
 DB = {"admin_users": [], "admin_sessions": []}
@@ -167,15 +155,9 @@ sys.modules["supabase"] = supabase
 # =============================================================================
 # 3. Modules under test
 # =============================================================================
-def load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-AUTH = load("auth_mod", AUTH_PATH)
-PAS = load("pasien_mod", PASIEN_PATH)
+import staff.auth as AUTH                       # noqa: E402  (stubs must be installed first)
+import staff.manajemen_pasien as PAS           # noqa: E402
+import staff.validasi_mri as VAL               # noqa: E402
 
 # =============================================================================
 # 4. Test helpers and synthetic images
@@ -197,7 +179,7 @@ def encode(arr, fmt="JPEG"):
 
 
 def validate(data, size=None):
-    _img, error, _warning = PAS.validasi_file(UploadedFile(data, size))
+    _img, error, _warning = VAL.validasi_file(UploadedFile(data, size))
     return error
 
 
@@ -258,7 +240,7 @@ def _(): e = validate(encode(np.full((300, 300, 3), 120))); return bool(e) and e
 def _(): e = validate(encode(DOCUMENT)); return bool(e) and e[0] == "val.dark"
 
 @test("UT-10", "Confidence threshold: 55% is uncertain, 70% and 92% are not")
-def _(): return PAS.hasil_tidak_pasti(55) and not PAS.hasil_tidak_pasti(70.0) and not PAS.hasil_tidak_pasti(92)
+def _(): return VAL.hasil_tidak_pasti(55) and not VAL.hasil_tidak_pasti(70.0) and not VAL.hasil_tidak_pasti(92)
 
 
 # =============================================================================
@@ -355,7 +337,7 @@ def _():
 # =============================================================================
 # Unit D - Heatmap overlay colours (UT-14)
 # =============================================================================
-PASIEN_SOURCE = PASIEN_PATH.read_text(encoding="utf-8")
+PASIEN_SOURCE = Path(PAS.__file__).read_text(encoding="utf-8")
 SHOWN_AS_BGR = "channels=\"BGR\"" in PASIEN_SOURCE or "channels='BGR'" in PASIEN_SOURCE
 ORDER = "BGR" if SHOWN_AS_BGR else "RGB"
 

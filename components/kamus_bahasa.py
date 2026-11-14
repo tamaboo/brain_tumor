@@ -1,16 +1,17 @@
-"""
-Kamus dwibahasa Indonesia (id) <-> Inggris (en).
+"""Kamus dwibahasa Indonesia (id) dan Inggris (en) untuk seluruh aplikasi.
 
-Cara pakai di file lain:
-    from navbar.kamus_bahasa import t
-    st.write(t("login.title"))
+Cara pakai:
+    from components.kamus_bahasa import t
+    st.write(t("tab.home"))
     st.success(t("pat.ok", nama=nama))      # {nama} diisi lewat argumen
 
 Menambah teks baru: tambahkan kunci yang sama di blok "id" dan "en".
 Jika terjemahan Inggris belum ada, otomatis dipakai teks Indonesia.
+Tombol pemilih bahasa (ID | EN) ada di components/header.py.
 """
 import streamlit as st
-from urllib.parse import quote
+
+BAHASA = ("id", "en")
 
 TEXT = {
     # ------------------------------------------------------------------ INDONESIA
@@ -70,22 +71,14 @@ TEXT = {
         "s4.l2": "<b>Citra kanan (heatmap):</b> perhatikan area <b style=\"color:#D92D2D\">merah pekat</b>; itu fokus utama model.",
         "s4.l3": "<b>Diagnosis akhir:</b> saran subtipe tumor beserta <i>Confidence Score</i> sebagai landasan <i>second opinion</i>.",
         "note.guide": "<b>Penting:</b> hasil AI adalah alat bantu <i>second opinion</i>, bukan pengganti diagnosis dokter. Selalu validasi dengan pemeriksaan klinis.",
-        # login & app
+        # login & aplikasi (teks panel login ada di staff/login_ui.py)
         "login.title": "Portal Autentikasi Tenaga Medis",
         "login.sub": "Masuk menggunakan kredensial terdaftar untuk mengakses instrumen XAI.",
         "login.user": "Username", "login.pass": "Password", "login.btn": "Masuk Sistem",
         "login.fail": "Username atau password salah.",
-        "login.eyebrow": "Portal Tenaga Medis", "login.heading": "Masuk ke akun Anda",
-        "login.ph.user": "Masukkan username", "login.ph.pass": "Masukkan password",
-        "login.empty": "Harap isi username dan password.", "login.checking": "Memeriksa kredensial...",
         "login.help": "Lupa akun? Hubungi administrator sistem.",
-        "login.welcome": "Selamat datang kembali",
-        "login.lead": "Akses dashboard diagnostik XAI untuk memindai citra MRI dan mengelola rekam medis pasien.",
-        "login.b1": "Akses aman untuk tenaga medis terotorisasi",
-        "login.b2": "Hasil AI yang dapat dijelaskan dengan Grad-CAM",
-        "login.b3": "Rekam medis pasien dalam satu tempat",
-        "login.note": "Khusus tenaga medis berwenang",
         "auth.dberr": "Gagal terhubung ke database: {e}",
+        "auth.session_warn": "Login berhasil, tetapi sesi tidak dapat disimpan di Supabase (tabel admin_sessions): {e}",
         "app.connected": "Terkoneksi sebagai", "app.logout": "Logout",
         # manajemen pasien
         "pat.title": "👥 Manajemen Data & Pemindaian MRI",
@@ -98,7 +91,6 @@ TEXT = {
         "pat.step2": "### 2. Lengkapi Data Demografi Pasien",
         "pat.rm": "ID / Nomor Rekam Medis", "pat.name": "Nama Lengkap", "pat.age": "Umur",
         "pat.gender": "Jenis Kelamin", "pat.male": "Laki-laki", "pat.female": "Perempuan",
-        "pat.save": "Simpan Permanen ke Supabase",
         "pat.ok": "Data rekam medis {nama} beserta hasil MRI berhasil disimpan!",
         "pat.fail": "Gagal menyimpan ke database. Pesan sistem: {e}",
         "pat.warn": "Harap isi Nomor Rekam Medis dan Nama Lengkap.",
@@ -125,19 +117,23 @@ TEXT = {
         "chat.err.rate": "⏳ Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.",
         "chat.err.auth": "🔑 API key tidak valid. Periksa kembali `GROQ_API_KEY`.",
         "chat.err.generic": "⚠️ Terjadi kesalahan: {e}",
+        "chat.err.nomodel": "Tidak ada model Groq yang tersedia. Perbarui daftar MODELS di components/chatbot.py.",
         "chat.lang_directive": "\n- Jawab SELALU dalam Bahasa Indonesia.",
     },
     # ------------------------------------------------------------------ ENGLISH
     "en": {
+        # navigation & general
         "tab.home": "🏠 Home & Education",
         "tab.guide": "📖 User Guide",
         "tab.medic": "🔐 Medical Staff Area",
         "brand.tagline": "XAI-Based Brain Tumor Diagnostics",
         "splash.loading": "Loading system...",
+        # 3D model
         "brain.anat": "Anatomy",
         "brain.lesion": "Lesion area (simulated)",
         "brain.hint": "Drag to rotate &nbsp;&bull;&nbsp; Switch mode at top left",
         "brain.p1": "Accurate", "brain.p2": "Transparent", "brain.p3": "Explainable",
+        # home
         "hero.eyebrow": "Clinical Decision Support System",
         "hero.title": "Understand Brain Tumors &amp; <span class=\"hl\">XAI</span> Technology",
         "hero.sub": "An education and information platform on early brain tumor detection using a transparent Artificial Intelligence system: every result comes with its visual explanation.",
@@ -164,6 +160,7 @@ TEXT = {
         "xai.c2.body": "To justify its prediction, the system overlays a <i>heatmap</i> on the MRI image. <b style='color:#D92D2D'>Red</b> marks the areas that most influenced the AI's decision, so doctors can validate it.",
         "legend.low": "Low influence", "legend.high": "High influence",
         "note.edu": "<b>Note:</b> this system is a <i>second opinion</i> aid and not a substitute for a doctor's diagnosis. Clinical decisions remain with medical professionals.",
+        # user guide
         "guide.eyebrow": "Guide",
         "guide.title": "XAI System User Guide",
         "guide.sub": "Four structured steps to diagnose MRI images with this application.",
@@ -180,22 +177,16 @@ TEXT = {
         "s4.l2": "<b>Right image (heatmap):</b> look at the <b style=\"color:#D92D2D\">deep red</b> areas; that is the model's main focus.",
         "s4.l3": "<b>Final diagnosis:</b> a suggested tumor subtype with its <i>Confidence Score</i> as the basis for your <i>second opinion</i>.",
         "note.guide": "<b>Important:</b> AI results are a <i>second opinion</i> aid, not a substitute for a doctor's diagnosis. Always validate with clinical examination.",
+        # login & application (login panel texts are in staff/login_ui.py)
         "login.title": "Medical Staff Authentication Portal",
         "login.sub": "Sign in with your registered credentials to access the XAI instruments.",
         "login.user": "Username", "login.pass": "Password", "login.btn": "Sign In",
         "login.fail": "Incorrect username or password.",
-        "login.eyebrow": "Medical Staff Portal", "login.heading": "Sign in to your account",
-        "login.ph.user": "Enter your username", "login.ph.pass": "Enter your password",
-        "login.empty": "Please enter your username and password.", "login.checking": "Verifying credentials...",
         "login.help": "Forgot your credentials? Contact your system administrator.",
-        "login.welcome": "Welcome back",
-        "login.lead": "Access the XAI diagnostic dashboard to scan MRI images and manage patient records.",
-        "login.b1": "Secure access for authorized medical staff",
-        "login.b2": "Explainable AI results with Grad-CAM",
-        "login.b3": "Patient records in one place",
-        "login.note": "Authorized medical personnel only",
         "auth.dberr": "Failed to connect to the database: {e}",
+        "auth.session_warn": "Login succeeded, but the session could not be saved in Supabase (table admin_sessions): {e}",
         "app.connected": "Connected as", "app.logout": "Log out",
+        # patient management
         "pat.title": "👥 Patient Data Management & MRI Scanning",
         "pat.intro": "Add new medical records, scan MRI images directly, and permanently save diagnosis results to Supabase.",
         "pat.expander": "➕ Add Medical Record & Scan New Patient MRI",
@@ -206,7 +197,6 @@ TEXT = {
         "pat.step2": "### 2. Complete the Patient Demographic Data",
         "pat.rm": "ID / Medical Record Number", "pat.name": "Full Name", "pat.age": "Age",
         "pat.gender": "Gender", "pat.male": "Male", "pat.female": "Female",
-        "pat.save": "Save Permanently to Supabase",
         "pat.ok": "Medical record for {nama} and the MRI result were saved successfully!",
         "pat.fail": "Failed to save to the database. System message: {e}",
         "pat.warn": "Please fill in the Medical Record Number and Full Name.",
@@ -218,6 +208,7 @@ TEXT = {
         "pat.loadfail": "Failed to load or update data from Supabase: {e}",
         "class.glioma": "Glioma", "class.meningioma": "Meningioma", "class.pituitary": "Pituitary",
         "class.notumor": "No tumor",
+        # chatbot
         "chat.fab": "Ask AI Assistant",
         "chat.title": "Brain Tumor Assistant",
         "chat.status": "Online · education, not diagnosis",
@@ -232,84 +223,34 @@ TEXT = {
         "chat.err.rate": "⏳ Too many requests. Please wait a moment and try again.",
         "chat.err.auth": "🔑 Invalid API key. Please check `GROQ_API_KEY`.",
         "chat.err.generic": "⚠️ An error occurred: {e}",
+        "chat.err.nomodel": "No Groq model is available. Update the MODELS list in components/chatbot.py.",
         "chat.lang_directive": "\n- ALWAYS answer in English.",
     },
 }
 
 
 def _bahasa_awal() -> str:
-    """Bahasa awal mengikuti bahasa browser (EN jika diawali 'en'), selain itu Indonesia."""
+    """Bahasa awal mengikuti bahasa browser (EN bila diawali 'en'), selain itu Indonesia."""
     try:
-        loc = (st.context.locale or "").lower()
-        return "en" if loc.startswith("en") else "id"
+        return "en" if (st.context.locale or "").lower().startswith("en") else "id"
     except Exception:
         return "id"
 
 
 def get_lang() -> str:
-    """Bahasa aktif: 'id' atau 'en' (dibaca dari tombol ID | EN)."""
-    v = st.session_state.get("lang_ctrl")
-    if v in ("ID", "EN"):
-        st.session_state["_lang_last"] = v.lower()
-    if "_lang_last" not in st.session_state:
+    """Bahasa aktif: 'id' atau 'en'."""
+    if st.session_state.get("_lang_last") not in BAHASA:
         st.session_state["_lang_last"] = _bahasa_awal()
     return st.session_state["_lang_last"]
 
 
+def set_lang(kode: str):
+    """Mengganti bahasa aktif (dipanggil oleh tombol ID | EN di header)."""
+    if kode in BAHASA:
+        st.session_state["_lang_last"] = kode
+
+
 def t(key: str, **kw) -> str:
-    """Ambil teks sesuai bahasa aktif. Argumen kw mengisi placeholder {nama}."""
-    s = TEXT.get(get_lang(), {}).get(key) or TEXT["id"].get(key, key)
-    return s.format(**kw) if kw else s
-
-
-_FLAG_ID = ("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 3 2'><rect width='3' height='1' fill='#E70011'/>"
-            "<rect y='1' width='3' height='1' fill='#fff'/></svg>")
-_FLAG_EN = ("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 30'><clipPath id='s'><path d='M0,0 v30 h60 v-30 z'/></clipPath>"
-            "<clipPath id='t'><path d='M30,15 h30 v15 z v15 h-30 z h-30 v-15 z v-15 h30 z'/></clipPath>"
-            "<g clip-path='url(#s)'><path d='M0,0 v30 h60 v-30 z' fill='#012169'/>"
-            "<path d='M0,0 L60,30 M60,0 L0,30' stroke='#fff' stroke-width='6'/>"
-            "<path d='M0,0 L60,30 M60,0 L0,30' clip-path='url(#t)' stroke='#C8102E' stroke-width='4'/>"
-            "<path d='M30,0 v30 M0,15 h60' stroke='#fff' stroke-width='10'/>"
-            "<path d='M30,0 v30 M0,15 h60' stroke='#C8102E' stroke-width='6'/></g></svg>")
-
-
-def _uri(svg: str) -> str:
-    return "data:image/svg+xml;utf8," + quote(svg)
-
-
-_LANG_CSS = """
-<style>
-.st-key-lang_wrap{display:flex;justify-content:flex-end}
-.st-key-lang_wrap [data-testid="stHorizontalBlock"]{gap:0!important;width:fit-content;background:#fff;border:1px solid #DCE5FA;
-  border-radius:999px;padding:3px;box-shadow:0 8px 20px -14px rgba(47,107,255,.6)}
-.st-key-lang_wrap [data-testid="stColumn"]{width:auto!important;flex:0 0 auto!important;min-width:0!important}
-.st-key-lang_wrap button{display:flex;align-items:center;justify-content:center;gap:.5rem;min-height:2.2rem;padding:0 1rem;
-  border-radius:999px;border:none;font-weight:700;font-size:.82rem;transition:background .15s}
-.st-key-lang_wrap button p{margin:0;font-weight:700}
-.st-key-lang_wrap button[kind="secondary"]{background:transparent;color:#5E6C84}
-.st-key-lang_wrap button[kind="secondary"]:hover{background:#EAF0FF;color:#1F4FD6}
-.st-key-lang_wrap button[kind="primary"]{background:#2F6BFF;color:#fff}
-.st-key-lang_wrap button::before{content:"";flex:none;width:22px;height:15px;border-radius:3px;background-size:cover;
-  background-position:center;box-shadow:0 0 0 1px rgba(0,0,0,.15)}
-.st-key-lang_id button::before{background-image:url("__ID__")}
-.st-key-lang_en button::before{background-image:url("__EN__")}
-</style>
-""".replace("__ID__", _uri(_FLAG_ID)).replace("__EN__", _uri(_FLAG_EN))
-
-
-def _set_lang(kode: str):
-    st.session_state["_lang_last"] = kode
-
-
-def tombol_bahasa():
-    """Tombol bahasa berbendera: [ID] | [EN]. Dipanggil sekali (di header)."""
-    cur = get_lang()
-    with st.container(key="lang_wrap"):
-        st.markdown(" ".join(_LANG_CSS.split()), unsafe_allow_html=True)
-        c1, c2 = st.columns(2, gap="small")
-        with c1.container(key="lang_id"):
-            st.button("ID", key="lang_btn_id", type="primary" if cur == "id" else "secondary",
-                      on_click=_set_lang, args=("id",))
-        with c2.container(key="lang_en"):
-            st.button("EN", key="lang_btn_en", type="primary" if cur == "en" else "secondary",
-                      on_click=_set_lang, args=("en",))
+    """Teks sesuai bahasa aktif; argumen kw mengisi placeholder seperti {nama}."""
+    teks = TEXT.get(get_lang(), {}).get(key) or TEXT["id"].get(key, key)
+    return teks.format(**kw) if kw else teks

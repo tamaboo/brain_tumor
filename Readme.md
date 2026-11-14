@@ -11,13 +11,13 @@ NeuroSight is a web application for **early detection support of brain tumors fr
 
 ## 1. What the system does
 
-| Part | Who uses it | What it does |
-|---|---|---|
-| **Home & Education** | Anyone | Explains brain tumors (Glioma, Meningioma, Pituitary), Explainable AI, and shows an interactive 3D brain with *Anatomy / Grad-CAM / X-ray* views. |
-| **User Guide** | Anyone | Step-by-step guide for medical staff. |
-| **AI Chatbot** (bubble, bottom-right) | Anyone | Answers education questions about tumors, MRI, Grad-CAM and how to use the site. It does not diagnose. |
-| **Medical Staff Area** | Logged-in staff | MRI upload → AI classification + Grad-CAM → save patient record; edit records; manage own account; (admin) manage staff. |
-| **Language switch** | Anyone | Indonesian (ID) / English (EN), top-right. |
+| Part                          | Who uses it     | What it does                                            |
+| ----------------------------- | --------------- | ------------------------------------------------------- |
+| **Home & Education**          | Anyone          | Brain tumor types, Explainable AI, interactive 3D brain |
+| **User Guide**                | Anyone          | Four-step workflow for medical staff                    |
+| **AI Chatbot** (bottom-right) | Anyone          | Answers education questions; does not diagnose          |
+| **Medical Staff Area**        | Logged-in staff | MRI scan + Grad-CAM, patient records, accounts          |
+| **Language switch**           | Anyone          | Indonesian (ID) / English (EN), top-right               |
 
 **AI model:** EfficientNetB2 (transfer learning, Keras), input 260×260 RGB, 4 classes:
 `glioma`, `meningioma`, `notumor`, `pituitary`. Explanations use **Grad-CAM** (last conv layer `top_conv`). The model was trained on a public brain tumor MRI dataset from Kaggle.
@@ -45,7 +45,7 @@ Download or clone the project folder and open a terminal in it:
 cd path\to\Skripsi_Web_Tumor
 ```
 
-The folder must contain `app.py`, `requirements.txt` and the model file **`brain_tumor_efficientnetb2.keras`** (in the same folder as `app.py`).
+The folder must contain `app.py`, `requirements.txt` and the model file **`brain_tumor_efficientnetb2.keras`** (in the same folder as `app.py`). The example MRI slices and the logo are in `assets/`.
 
 ### 3.2 Create a virtual environment (recommended)
 
@@ -64,9 +64,9 @@ source venv/bin/activate
 
 ### 3.3 Install the libraries
 ```powershell
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
-This takes several minutes the first time.
+This takes several minutes the first time. All versions in `requirements.txt` are pinned, so the app runs with the same libraries that were used for the thesis.
 
 ### 3.4 Configure secrets
 Create the file **`.streamlit/secrets.toml`** (folder `.streamlit` is in the project root):
@@ -78,7 +78,7 @@ GROQ_API_KEY = "gsk_YOUR_GROQ_KEY"
 ```
 
 - Supabase values: Project Settings → API (Project URL and API key).
-- **Never upload `secrets.toml` to GitHub.** Add `.streamlit/secrets.toml` to `.gitignore`.
+- **Never upload `secrets.toml` to GitHub.** It is already listed in `.gitignore`.
 
 The file `.streamlit/config.toml` (website theme) should also exist:
 
@@ -149,12 +149,12 @@ values ('admin', 'Administrator', 'ChangeMe123', 'admin');
 ## 4. Run the application
 
 ```powershell
-streamlit run app.py
+python -m streamlit run app.py
 ```
 
-If the command `streamlit` is not recognized, use:
+If the virtual environment is not activated, use its Python directly:
 ```powershell
-py -3.11 -m streamlit run app.py
+.\venv\Scripts\python.exe -m streamlit run app.py
 ```
 
 Your browser opens **<http://localhost:8501>**. The first MRI scan is slower because the model loads into memory once.
@@ -191,57 +191,82 @@ Open the **Medical Staff Area** tab and sign in with an account registered by th
 **D. Logout**
 Click **Logout** and confirm in the popup. Staff stay logged in for **8 hours**, even after refreshing the page, until they log out.
 
-| Role | Patients & MRI | My Account | Manage Staff |
-|---|---|---|---|
-| `dokter` (physician) | ✅ | ✅ | ❌ |
-| `admin` | ✅ | ✅ | ✅ |
+| Role                 | Patients & MRI | My Account | Manage Staff |
+| -------------------- | -------------- | ---------- | ------------ |
+| `dokter` (physician) | Yes            | Yes        | No           |
+| `admin`              | Yes            | Yes        | Yes          |
 
 ---
 
 ## 6. Project structure
 
-```
-Skripsi_Web_Tumor/
-├── app.py                          # entry point (tabs, login, chatbot)
-├── requirements.txt
-├── logo.png                        # logo used in header and login
-├── brain_tumor_efficientnetb2.keras  # trained model
-├── .streamlit/
-│   ├── config.toml                 # theme
-│   └── secrets.toml                # keys (do NOT upload)
-├── admin/
-│   ├── auth.py                     # login, hashed passwords, persistent sessions
-│   ├── akun.py                     # My Account, Manage Staff, logout popup
-│   └── manajemen_pasien.py         # MRI upload, AI + Grad-CAM, patient database
-└── navbar/
-    ├── header.py                   # logo, brand name, splash screen, language buttons
-    ├── ui_halaman.py               # Home & User Guide pages, 3D brain
-    ├── login_ui.py                 # login page
-    ├── chatbot.py                  # floating AI chatbot
-    ├── kamus_bahasa.py             # ID/EN translations
-    ├── edukasi.py / panduan.py     # page entry points
-```
+| Path                               | Purpose                                                |
+| ---------------------------------- | ------------------------------------------------------ |
+| `app.py`                           | Entry point: header, tabs, login, chatbot              |
+| `brain_tumor_efficientnetb2.keras` | Trained model                                          |
+| `requirements.txt`                 | Pinned library versions                                |
+| `.streamlit/config.toml`           | Website theme                                          |
+| `.streamlit/secrets.toml`          | API keys (do **not** upload)                           |
+| `assets/`                          | Logo and example MRI slices (axial, coronal, sagittal) |
+| `components/header.py`             | Logo, brand name, splash screen, ID / EN buttons       |
+| `components/chatbot.py`            | Floating AI chatbot (Groq)                             |
+| `components/kamus_bahasa.py`       | ID / EN dictionary, used as `t("key")`                 |
+| `public/ui_halaman.py`             | Shared theme, icons, cards, 3D brain                   |
+| `public/edukasi.py`                | Home & Education page                                  |
+| `public/panduan.py`                | User Guide page                                        |
+| `staff/auth.py`                    | Supabase client, password hashing, login sessions      |
+| `staff/login_ui.py`                | Login page                                             |
+| `staff/akun.py`                    | My Account, Manage Staff, logout popup                 |
+| `staff/manajemen_pasien.py`        | MRI upload, prediction + Grad-CAM, patient records     |
+| `staff/validasi_mri.py`            | Upload validation rules and thresholds                 |
+| `tests/test_units.py`              | 15 automated unit tests (UT-01 to UT-15)               |
+| `tools/hitung_response_time.py`    | Summary of `response_times.csv`                        |
+
+Rule of thumb: `components/` is used on every page, `public/` never touches patient data, and `staff/` is the only package that reads or writes patient records and accounts.
 
 ---
 
-## 7. Troubleshooting
+## 7. Testing
 
-| Problem | Fix |
-|---|---|
-| `streamlit` is not recognized | Run `py -3.11 -m streamlit run app.py`, or activate the venv first. |
-| `ModuleNotFoundError: No module named ...` | You are using a different Python. Activate the venv and run `pip install -r requirements.txt`. |
-| Model file not found | Put `brain_tumor_efficientnetb2.keras` in the same folder as `app.py`. |
-| Login or saving fails with a database error | Check `SUPABASE_URL` / `SUPABASE_KEY`, that the SQL in section 3.5 was run, and RLS settings. |
-| Logged out after refreshing the page | The `admin_sessions` table is missing, or RLS blocks it. A yellow warning appears after login in that case. |
-| Chatbot error `model_not_found` (404) | Groq retires models over time. Edit the `MODELS` list at the top of `navbar/chatbot.py` using the current names at <https://console.groq.com/docs/models>. |
-| Chatbot says API key invalid | Check `GROQ_API_KEY` in `secrets.toml`. |
-| Page looks broken or content missing | Hard refresh the browser with `Ctrl + Shift + R`. |
-| 3D brain or fonts do not appear | Check your internet connection (libraries load from CDNs). |
+### 7.1 Unit tests
+```powershell
+python tests/test_units.py
+```
+The tests need no browser, database, internet connection or trained model: Streamlit, Supabase, TensorFlow and the language dictionary are replaced by stubs, and the images are generated synthetically. UT-15 reads the deletion test from the training notebook `Klasifikasi_Tumor_Otak_EfficientNetB2_LeakageFree.ipynb`; place it in the project folder (or its parent folder), otherwise UT-15 is reported as SKIP. The expected result is `15 passed, 0 failed, 0 skipped`.
+
+### 7.2 Response time
+Every analysed upload is logged to `response_times.csv` (time from upload to result, including validation, prediction and Grad-CAM). After scanning a set of test images, run:
+```powershell
+python tools/hitung_response_time.py
+```
+The first measurement is excluded as model warm-up.
 
 ---
 
-## 8. Limitations
+## 8. Troubleshooting
 
-- The AI only knows the **four classes** it was trained on and **always picks one of them**, even for an image that is not a brain MRI. Only upload brain MRI slices.
+| Problem                                   | Fix                                                                 |
+| ----------------------------------------- | ------------------------------------------------------------------- |
+| `streamlit` is not recognized             | Activate the venv, then `python -m streamlit run app.py`            |
+| `ModuleNotFoundError`                     | Activate the venv, then `python -m pip install -r requirements.txt` |
+| `No matching distribution ... tensorflow` | Wrong Python version; recreate with `py -3.11 -m venv venv`         |
+| Logo or example MRI slices missing        | Check that the image files are inside `assets/`                     |
+| Model file not found                      | Put the `.keras` file next to `app.py`                              |
+| Login or saving fails (database error)    | Check the Supabase keys, the SQL in 3.5 and RLS                     |
+| Logged out after a page refresh           | `admin_sessions` table is missing or blocked by RLS                 |
+| Chatbot error `model_not_found` (404)     | Update `MODELS` in `components/chatbot.py` (see note below)         |
+| Chatbot says API key invalid              | Check `GROQ_API_KEY` in `secrets.toml`                              |
+| Page looks broken                         | Hard refresh with `Ctrl + Shift + R`                                |
+| 3D brain or fonts do not appear           | Check the internet connection (CDN libraries)                       |
+
+
+**Groq models:** Groq retires models over time. If the chatbot shows `model_not_found`, replace the names in `MODELS` with current ones from <https://console.groq.com/docs/models>.
+
+---
+
+## 9. Limitations
+
+- The AI only knows the **four classes** it was trained on and **always picks one of them**, even for an image that is not a brain MRI. Upload validation and the 70% confidence threshold reduce, but do not remove, this risk. Only upload brain MRI slices.
+- The model was evaluated on a public dataset without patient identifiers and has not been validated on external or clinical data.
 - Results depend on the training dataset and image quality; confidence is not a guarantee of correctness.
 - This is a support tool for education and research, not for clinical decisions on its own.
