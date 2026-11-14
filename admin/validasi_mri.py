@@ -10,8 +10,8 @@ MIN_SISI = 128            # sisi terpendek minimal (px)
 MAKS_RASIO = 1.6          # diperketat: rasio lebar:tinggi maksimal (MRI selalu mendekati persegi)
 MAKS_WARNA = 15           # diperketat: batas toleransi warna (0 = abu-abu murni)
 MIN_STD = 12              # simpangan baku kecerahan minimal
-MIN_LATAR_GELAP = 0.15    # minimal 15% piksel harus gelap (latar khas MRI)
-MAKS_LATAR_TERANG = 0.35  # maksimal 35% piksel putih terang (menolak screenshot/diagram berlatar putih)
+MIN_LATAR_GELAP = 0.05    # minimal 5% piksel harus gelap (latar khas MRI)
+MAKS_LATAR_TERANG = 0.60  # maksimal 60% piksel terang (menolak diagram/dokumen dominan putih)
 KEPERCAYAAN_MIN = 70.0    # persen; di bawah ini hasil AI dianggap tidak pasti
 
 TXT = {
@@ -41,20 +41,16 @@ TXT = {
     },
 }
 
-
 def L(key, **kw):
     s = TXT.get(get_lang(), {}).get(key) or TXT["id"].get(key, key)
     return s.format(**kw) if kw else s
-
 
 def pesan(item) -> str:
     """item = (kunci, {argumen}) seperti yang dikembalikan validasi_file()."""
     return L(item[0], **item[1])
 
-
 def aturan_unggah() -> str:
     return L("val.rules", max=MAKS_MB, min=MIN_SISI)
-
 
 def validasi_file(uploaded_file):
     """Mengembalikan (gambar_PIL, galat, peringatan)."""
@@ -84,7 +80,7 @@ def validasi_file(uploaded_file):
     arr = np.asarray(img).astype(np.int16)
     selisih_kanal = (np.abs(arr[..., 0] - arr[..., 1]) + np.abs(arr[..., 1] - arr[..., 2])) / 2.0
     
-    # Mengecek rata-rata warna DAN persentil ke-90 (agar gambar putih dengan kotak berwarna seperti diagram langsung tertangkap)
+    # Deteksi warna: rata-rata dan persentil 90
     warna_mean = float(np.mean(selisih_kanal))
     warna_p90 = float(np.percentile(selisih_kanal, 90))
     if warna_mean > MAKS_WARNA or warna_p90 > (MAKS_WARNA * 1.5):
@@ -94,15 +90,15 @@ def validasi_file(uploaded_file):
     if float(abu.std()) < MIN_STD:
         return None, ("val.blank", {}), []
 
-    # Menolak tegas jika latar belakang terlalu terang/putih (seperti diagram/dokumen) atau kurang gelap
-    proporsi_gelap = float((abu < 45).mean())
+    # Validasi latar: 
+    # Menerima MRI dengan latar gelap/hitam (termasuk kelas 'No tumor')
+    # Menolak tegas gambar yang terlalu terang (dominan putih, misal dokumen/diagram)
     proporsi_terang = float((abu > 220).mean())
-    if proporsi_gelap < MIN_LATAR_GELAP or proporsi_terang > MAKS_LATAR_TERANG:
+    if proporsi_terang > MAKS_LATAR_TERANG:
         return None, ("val.dark", {}), []
 
     peringatan = []
     return img, None, peringatan
-
 
 def hasil_tidak_pasti(kepercayaan_persen: float) -> bool:
     return kepercayaan_persen < KEPERCAYAAN_MIN
