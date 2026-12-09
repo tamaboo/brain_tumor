@@ -70,17 +70,24 @@ div[data-testid="stPopoverBody"]:has(.st-key-chat_panel){
 .chat-x:hover{background:rgba(255,255,255,.55)}
 .st-key-chat_panel [data-testid="stForm"]{border:none;padding:0}
 .st-key-chat_panel .stButton button{font-size:.8rem;padding:.25rem .5rem;min-height:2rem}
-/* ---- gelembung chat: user di KANAN (biru), AI di KIRI (putih) ---- */
+/* ---- gelembung chat: user di KANAN (dekat avatar), AI di KIRI ---- */
 .st-key-chat_panel [data-testid="stChatMessage"]{background:transparent!important;padding:.3rem 0!important;gap:.5rem!important;align-items:flex-start}
-.st-key-chat_panel [data-testid="stChatMessageContent"]{flex:0 1 auto!important;width:auto!important;max-width:84%;height:auto!important;
-  min-height:0!important;overflow:visible!important;background:#F1F5FD;color:#0B1B3A;border:1px solid #DCE5FA;
-  border-radius:4px 16px 16px 16px;padding:.6rem .9rem!important}
-.st-key-chat_panel [data-testid="stChatMessageContent"] [data-testid="stVerticalBlock"]{gap:0!important}
+.st-key-chat_panel [data-testid="stChatMessageContent"]{flex:1 1 0!important;min-width:0;width:auto!important;
+  background:transparent!important;border:none!important;padding:0!important;overflow:visible!important}
+.st-key-chat_panel [data-testid="stChatMessageContent"] [data-testid="stVerticalBlock"]{gap:0!important;align-items:flex-start}
+.st-key-chat_panel [data-testid="stChatMessageContent"] [data-testid="stElementContainer"]{width:fit-content!important;max-width:100%}
+.st-key-chat_panel [data-testid="stChatMessageContent"] [data-testid="stMarkdown"]{
+  width:fit-content;max-width:100%;background:#F1F5FD;color:#0B1B3A;border:1px solid #DCE5FA;
+  border-radius:4px 16px 16px 16px;padding:.55rem .85rem}
 .st-key-chat_panel [data-testid="stChatMessageContent"] p{margin:0 0 .4rem!important;line-height:1.5;overflow-wrap:anywhere}
 .st-key-chat_panel [data-testid="stChatMessageContent"] p:last-child,
-.st-key-chat_panel [data-testid="stChatMessageContent"] ul:last-child{margin-bottom:0!important}
-.st-key-chat_panel [data-testid="stChatMessage"]:has(.cb-u){flex-direction:row-reverse;justify-content:flex-start}
-.st-key-chat_panel [data-testid="stChatMessage"]:has(.cb-u) [data-testid="stChatMessageContent"]{border-radius:16px 4px 16px 16px}
+.st-key-chat_panel [data-testid="stChatMessageContent"] ul:last-child,
+.st-key-chat_panel [data-testid="stChatMessageContent"] ol:last-child{margin-bottom:0!important}
+.st-key-chat_panel [data-testid="stChatMessageContent"] p:has(> .cb-u){display:none}
+/* pesan user: avatar di kanan, gelembung menempel ke avatar */
+.st-key-chat_panel [data-testid="stChatMessage"]:has(.cb-u){flex-direction:row-reverse}
+.st-key-chat_panel [data-testid="stChatMessage"]:has(.cb-u) [data-testid="stVerticalBlock"]{align-items:flex-end}
+.st-key-chat_panel [data-testid="stChatMessage"]:has(.cb-u) [data-testid="stMarkdown"]{border-radius:16px 4px 16px 16px;text-align:left}
 .cb-u{display:none}
 .st-key-chat_box{height:clamp(220px,46dvh,420px)!important}
 /* ---- responsif ---- */
@@ -89,6 +96,9 @@ div[data-testid="stPopoverBody"]:has(.st-key-chat_panel){
   div[data-testid="stPopoverBody"]:has(.st-key-chat_panel){width:94vw!important;max-height:88dvh;overflow-y:auto}
   .st-key-chat_panel [data-testid="stChatMessageContent"]{font-size:.92rem}
   .st-key-chat_panel input{font-size:16px!important}
+  .st-key-chat_panel [data-testid="stHorizontalBlock"]{flex-wrap:nowrap!important;gap:.4rem!important}
+  .st-key-chat_panel [data-testid="stColumn"]{min-width:0!important}
+  .st-key-chat_box{height:clamp(200px,40dvh,340px)!important}
   .st-key-chat_panel .stButton button{min-height:2.5rem}
 }
 @media (max-height:520px){.st-key-chat_box{height:clamp(140px,40dvh,260px)!important}}
