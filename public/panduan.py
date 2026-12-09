@@ -1,5 +1,6 @@
 """Halaman publik 2: User Guide (empat langkah penggunaan untuk tenaga medis)."""
 from components.kamus_bahasa import t
+from components.demo_mri_data import ORIG as DEMO_ORIG, HEAT as DEMO_HEAT
 from public.ui_halaman import callout, html, inject_css
 
 
@@ -21,7 +22,11 @@ def _langkah(nomor: int, judul: str, isi_html: str):
 def _isi_langkah_hasil() -> str:
     """Isi langkah 4: contoh citra asli vs heatmap dan cara membacanya."""
     return f"""<p>{t("s4.intro")}</p>
-      <div class="demo"><div>{t("demo.orig")}</div><div class="heat">{t("demo.heat")}</div></div>
+      <div class="demo">
+        <figure><img src="{DEMO_ORIG}" alt="MRI"><figcaption>{t("demo.orig")}</figcaption></figure>
+        <figure><img src="{DEMO_HEAT}" alt="Grad-CAM"><figcaption>{t("demo.heat")}</figcaption></figure>
+      </div>
+      <div class="demo-note">{t("demo.note")}</div>
       <ul><li>{t("s4.l1")}</li><li>{t("s4.l2")}</li><li>{t("s4.l3")}</li></ul>"""
 
 

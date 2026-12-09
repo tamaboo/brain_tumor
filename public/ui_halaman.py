@@ -140,11 +140,36 @@ PAGE_CSS = """
 .step code{background:var(--pri-l);color:var(--pri-d);padding:.05rem .45rem;border-radius:6px}
 .step ul{margin:.8rem 0 0;padding-left:1.1rem;color:var(--mute);line-height:1.8;font-size:.95rem}
 .demo{display:flex;gap:1rem;margin:1rem 0 .3rem;flex-wrap:wrap}
-.demo div{flex:1;min-width:150px;aspect-ratio:1.3;border-radius:16px;border:1px solid var(--line);display:flex;
-  align-items:flex-end;padding:.6rem .8rem;font-size:.78rem;color:#e8eef5;
-  background:radial-gradient(ellipse at 50% 45%,#8a94a0 0%,#4a535f 55%,#222831 100%)}
-.demo .heat{background:radial-gradient(circle at 66% 38%,rgba(214,40,40,.95) 0,rgba(240,138,43,.8) 12%,
-  rgba(143,209,106,.35) 24%,transparent 38%),radial-gradient(ellipse at 50% 45%,#8a94a0 0%,#4a535f 55%,#222831 100%)}
+.demo figure{flex:1;min-width:200px;margin:0;position:relative;border-radius:16px;overflow:hidden;
+  border:1px solid var(--line);background:#000;line-height:0}
+.demo img{width:100%;height:auto;display:block}
+.demo figcaption{position:absolute;left:.6rem;bottom:.6rem;line-height:1.2;padding:.25rem .65rem;border-radius:999px;
+  background:rgba(11,27,58,.78);color:#fff;font-size:.78rem;font-weight:600}
+.demo-note{font-size:.8rem;color:var(--mute);margin:.2rem 0 .6rem}
+/* ---------- responsif (HP & tablet) ---------- */
+@media(max-width:900px){
+  .stTabs [data-baseweb="tab-list"]{gap:2px!important;justify-content:flex-start!important;overflow-x:auto;scrollbar-width:none}
+  .stTabs [data-baseweb="tab-list"]::-webkit-scrollbar{display:none}
+  .stTabs [data-baseweb="tab"]{font-size:14px!important;padding:.45rem .7rem!important;white-space:nowrap}
+}
+@media(max-width:640px){
+  .block-container{padding-left:.9rem!important;padding-right:.9rem!important;padding-top:1.2rem!important}
+  .st-key-hero{padding:1.1rem;border-radius:22px}
+  .hero-title{font-size:1.75rem!important}
+  .hero-sub{font-size:.95rem;line-height:1.65}
+  .chips{margin-top:1rem}.chips span{font-size:.75rem;padding:.3rem .7rem}
+  .facts{grid-template-columns:1fr 1fr;gap:.7rem}
+  .fact{padding:.9rem}.fact b{font-size:1.1rem}.fact span{font-size:.8rem}
+  .panel{padding:1.8rem 1.1rem;border-radius:22px;margin-top:1.8rem}
+  .sec{margin:2.2rem 0 1rem}
+  .card{padding:1.15rem;border-radius:20px}.card .big-no{font-size:3.2rem}.card .h3{font-size:1.1rem}
+  .st-key-xai{padding:1.4rem 1.1rem;border-radius:22px}
+  .banner{padding:1.8rem 1.2rem;border-radius:22px}
+  .step{gap:.7rem}.step .n{width:38px;height:38px;border-radius:12px;font-size:1rem}
+  .step:not(:last-child)::before{left:18px}
+  .callout{padding:1rem;gap:.7rem}
+  .demo figure{min-width:140px}.demo figcaption{font-size:.68rem;padding:.2rem .5rem}
+}
 @media (prefers-reduced-motion:reduce){[data-aos]{animation:none!important}}
 </style>
 """
@@ -166,6 +191,9 @@ IC_NODES = '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><cir
 IC_DROP = '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z"/>'
 IC_CHIP = '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>'
 IC_INFO = '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'
+IC_GLIOMA = '<path d="M12 5.5a3 3 0 0 0-5.6-1.4A3.2 3.2 0 0 0 4 7.6a3 3 0 0 0-.9 4.6 3.4 3.4 0 0 0 1.5 5A3 3 0 0 0 8.6 19 3 3 0 0 0 12 17.5"/><path d="M12 5.5a3 3 0 0 1 5.6-1.4A3.2 3.2 0 0 1 20 7.6a3 3 0 0 1 .9 4.6 3.4 3.4 0 0 1-1.5 5A3 3 0 0 1 15.4 19 3 3 0 0 1 12 17.5"/><circle cx="8.8" cy="10" r="1.9" fill="#2F6BFF" fill-opacity=".35"/><circle cx="10" cy="14" r=".8" fill="#2F6BFF" fill-opacity=".35"/><circle cx="6.9" cy="13" r=".6" fill="#2F6BFF" fill-opacity=".35"/><circle cx="15.2" cy="10" r=".6" fill="#2F6BFF" fill-opacity=".35"/>'
+IC_MENINGIOMA = '<path d="M12 5.5a3 3 0 0 0-5.6-1.4A3.2 3.2 0 0 0 4 7.6a3 3 0 0 0-.9 4.6 3.4 3.4 0 0 0 1.5 5A3 3 0 0 0 8.6 19 3 3 0 0 0 12 17.5"/><path d="M12 5.5a3 3 0 0 1 5.6-1.4A3.2 3.2 0 0 1 20 7.6a3 3 0 0 1 .9 4.6 3.4 3.4 0 0 1-1.5 5A3 3 0 0 1 15.4 19 3 3 0 0 1 12 17.5"/><path d="M12 5.5v12"/><circle cx="20" cy="11" r="2.6" fill="#2F6BFF" fill-opacity=".35"/>'
+IC_PITUITARY = '<path d="M12 5.5a3 3 0 0 0-5.6-1.4A3.2 3.2 0 0 0 4 7.6a3 3 0 0 0-.9 4.6 3.4 3.4 0 0 0 1.5 5A3 3 0 0 0 8.6 19 3 3 0 0 0 12 17.5"/><path d="M12 5.5a3 3 0 0 1 5.6-1.4A3.2 3.2 0 0 1 20 7.6a3 3 0 0 1 .9 4.6 3.4 3.4 0 0 1-1.5 5A3 3 0 0 1 15.4 19 3 3 0 0 1 12 17.5"/><path d="M12 5.5v8"/><path d="M12 13.5v2.5"/><circle cx="12" cy="18" r="2.1" fill="#2F6BFF" fill-opacity=".35"/>'
 
 
 # ==============================================================================
@@ -203,6 +231,14 @@ _BRAIN_HTML = r"""
       padding:6px 13px 6px 10px;border-radius:999px;box-shadow:0 8px 18px rgba(10,30,90,.28);animation:fl 5s ease-in-out infinite}
   .fp::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#2F6BFF;margin-right:7px}
   @keyframes fl{50%{transform:translateY(-7px)}}
+  .tb{position:absolute;left:14px;top:14px;display:flex;gap:6px;z-index:2;flex-wrap:wrap;right:14px}
+  @media(max-width:520px){
+    .b{font-size:11px;padding:5px 10px}
+    .tb{left:10px;top:10px;gap:4px}
+    .fp{display:none}
+    .hint{font-size:10px!important;left:10px!important;right:10px}
+    .lesion{font-size:10px!important;padding:2px 7px!important}
+  }
 </style>
 <div id="wrap" style="position:relative;width:100%;height:__H__px;border-radius:26px;overflow:hidden;
   background:radial-gradient(circle at 68% 22%,#5C8DFF 0%,#2F6BFF 46%,#1F4FD6 100%);border:none">
@@ -213,16 +249,16 @@ _BRAIN_HTML = r"""
   <div class="fp" style="right:18px;top:64px">__P1__</div>
   <div class="fp" style="left:18px;bottom:62px;animation-delay:-1.6s">__P2__</div>
   <div class="fp" style="right:26px;bottom:150px;animation-delay:-3.2s">__P3__</div>
-  <div style="position:absolute;left:14px;top:14px;display:flex;gap:6px;z-index:2">
+  <div class="tb">
     <button class="b on" data-m="anat">__L_ANAT__</button>
     <button class="b" data-m="heat">Grad-CAM</button>
     <button class="b" data-m="xray">X-ray</button>
   </div>
   <div id="lbl" style="position:absolute;left:0;top:0;pointer-events:none;font:600 12px system-ui,sans-serif;color:#14283C;transition:opacity .25s">
     <div style="position:absolute;left:0;top:0;width:34px;height:1px;background:#C62828;transform:rotate(-35deg);transform-origin:0 0"></div>
-    <div style="position:absolute;left:30px;top:-34px;white-space:nowrap;background:#fff;border:1px solid #C62828;padding:3px 9px;border-radius:6px;box-shadow:0 2px 6px rgba(20,40,60,.12)">__L_LESION__</div>
+    <div class="lesion" style="position:absolute;left:30px;top:-34px;white-space:nowrap;background:#fff;border:1px solid #C62828;padding:3px 9px;border-radius:6px;box-shadow:0 2px 6px rgba(20,40,60,.12)">__L_LESION__</div>
   </div>
-  <div style="position:absolute;left:14px;bottom:10px;font:12px system-ui,sans-serif;color:rgba(255,255,255,.88)">__L_HINT__</div>
+  <div class="hint" style="position:absolute;left:14px;bottom:10px;font:12px system-ui,sans-serif;color:rgba(255,255,255,.88)">__L_HINT__</div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -336,7 +372,12 @@ cv.addEventListener('pointerdown',e=>{if(!moved){uy+=Math.sin(clock.getElapsedTi
   drag=true;lx=e.clientX;ly=e.clientY;cv.style.cursor='grabbing';});
 addEventListener('pointerup',()=>{drag=false;cv.style.cursor='grab';});
 addEventListener('pointermove',e=>{if(!drag)return;uy+=(e.clientX-lx)*.008;ux=cl(ux+(e.clientY-ly)*.006,-.9,.9);lx=e.clientX;ly=e.clientY;});
-function resize(){W=wrap.clientWidth;H=wrap.clientHeight;renderer.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix();}
+function resize(){
+  try{const fe=window.frameElement;if(fe){const hh=innerWidth<520?Math.round(Math.min(__H__,innerWidth*1.05)):__H__;
+    fe.style.height=(hh+6)+'px';wrap.style.height=hh+'px';}}catch(e){}
+  W=wrap.clientWidth;H=wrap.clientHeight;renderer.setSize(W,H,false);cam.aspect=W/H;
+  cam.position.z=Math.max(5.4,2.9/(2*Math.tan(18*Math.PI/180)*cam.aspect));   // otak selalu muat di layar sempit
+  cam.updateProjectionMatrix();}
 addEventListener('resize',resize);resize();
 
 (function loop(){requestAnimationFrame(loop);const t=clock.getElapsedTime();

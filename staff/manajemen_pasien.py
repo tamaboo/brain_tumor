@@ -65,6 +65,13 @@ TXT = {
         "dlg.tbl.del": "🗑️ **{n}** baris dihapus: {rm}",
         "dlg.tbl.warn": "Data yang dihapus tidak dapat dikembalikan.",
         "dlg.tbl.yes": "Ya, terapkan",
+        "pg.search": "Cari nama atau nomor rekam medis",
+        "pg.size": "Baris per halaman",
+        "pg.prev": "◀ Sebelumnya",
+        "pg.next": "Berikutnya ▶",
+        "pg.info": "Halaman {h} dari {n} · {total} pasien",
+        "pg.note": "Simpan perubahan dulu sebelum pindah halaman, pencarian, atau jumlah baris.",
+        "pg.none": "Tidak ada pasien yang cocok dengan pencarian.",
     },
     "en": {
         "tpl.info": "💡 **Medical input standard:** This CAD system only accepts brain MRI images "
@@ -90,6 +97,13 @@ TXT = {
         "dlg.tbl.del": "🗑️ **{n}** row(s) deleted: {rm}",
         "dlg.tbl.warn": "Deleted records cannot be restored.",
         "dlg.tbl.yes": "Yes, apply",
+        "pg.search": "Search name or medical record number",
+        "pg.size": "Rows per page",
+        "pg.prev": "◀ Previous",
+        "pg.next": "Next ▶",
+        "pg.info": "Page {h} of {n} · {total} patients",
+        "pg.note": "Save your changes before changing the page, search, or row count.",
+        "pg.none": "No patients match your search.",
     },
 }
 
@@ -330,13 +344,27 @@ def _dialog_perubahan_tabel(df: pd.DataFrame, perubahan: dict):
     _dialog()
 
 
+UKURAN_HALAMAN = [10, 25, 50]
+KOLOM_TAMPIL = ["no_rekam_medis", "nama_lengkap", "usia", "jenis_kelamin", "tanggal_daftar",
+                "diagnosis_tumor", "kepercayaan_ai", "tanggal_scan", "scanned_by"]   # kolom id disembunyikan
+
+
+def _reset_halaman():
+    """Pencarian atau jumlah baris berubah: kembali ke halaman 1."""
+    st.session_state["_hal_pasien"] = 1
+
+
+def _ganti_halaman(arah: int):
+    st.session_state["_hal_pasien"] = st.session_state.get("_hal_pasien", 1) + arah
+
+
 def editor_database():
-    """Tabel pasien yang dapat diedit, ditambah, dan dihapus; disimpan lewat popup konfirmasi."""
+    """Tabel pasien dengan pencarian dan pagination; dapat diedit, ditambah, dan dihapus lewat popup konfirmasi."""
     st.divider()
     st.markdown(t("pat.db.title"))
     st.info(t("pat.db.help"))
     try:
-        response = supabase.table(PATIENT_TABLE).select("*").execute()
+        response = supabase.table(PATIENT_TABLE).select("*").order("no_rekam_medis").execute()
     except Exception as e:
         st.error(t("pat.loadfail", e=e))
         return
@@ -344,9 +372,44 @@ def editor_database():
         st.info(t("pat.empty"))
         return
 
-    df = pd.DataFrame(response.data)
-    kunci = f"editor_db_{st.session_state.get('_versi_editor', 0)}"
-    st.data_editor(df, num_rows="dynamic", width="stretch", hide_index=True, key=kunci)
+    semua = pd.DataFrame(response.data)
+
+    # --- pencarian + jumlah baris per halaman ---
+    k_cari, k_ukuran = st.columns([3, 1])
+    cari = k_cari.text_input(L("pg.search"), key="cari_pasien", on_change=_reset_halaman,
+                             placeholder=L("pg.search")).strip().lower()
+    ukuran = k_ukuran.selectbox(L("pg.size"), UKURAN_HALAMAN, key="ukuran_pasien", on_change=_reset_halaman)
+
+    if cari:
+        cocok = (semua["nama_lengkap"].astype(str).str.lower().str.contains(cari, regex=False)
+                 | semua["no_rekam_medis"].astype(str).str.lower().str.contains(cari, regex=False))
+        semua = semua[cocok]
+    total = len(semua)
+    if total == 0:
+        st.info(L("pg.none"))
+        return
+
+    # --- potong sesuai halaman aktif ---
+    jumlah_hal = max(1, -(-total // ukuran))
+    hal = min(max(1, st.session_state.get("_hal_pasien", 1)), jumlah_hal)
+    st.session_state["_hal_pasien"] = hal
+    df = semua.iloc[(hal - 1) * ukuran: hal * ukuran].reset_index(drop=True)   # indeks editor = indeks df ini
+
+    # kunci editor memuat halaman, pencarian, dan ukuran supaya editan satu halaman tidak bocor ke halaman lain
+    kunci = f"editor_db_{st.session_state.get('_versi_editor', 0)}_{hal}_{ukuran}_{abs(hash(cari))}"
+    urutan = [k for k in KOLOM_TAMPIL if k in df.columns]
+    st.data_editor(df, num_rows="dynamic", width="stretch", hide_index=True, key=kunci, column_order=urutan)
+
+    # --- navigasi halaman ---
+    k_prev, k_info, k_next = st.columns([1, 2, 1], vertical_alignment="center")
+    k_prev.button(L("pg.prev"), key="hal_prev", disabled=hal <= 1, width="stretch",
+                  on_click=_ganti_halaman, args=(-1,))
+    k_info.markdown(f"<div style='text-align:center'>{L('pg.info', h=hal, n=jumlah_hal, total=total)}</div>",
+                    unsafe_allow_html=True)
+    k_next.button(L("pg.next"), key="hal_next", disabled=hal >= jumlah_hal, width="stretch",
+                  on_click=_ganti_halaman, args=(1,))
+    st.caption(L("pg.note"))
+
     if not st.button(t("pat.savechg"), type="primary"):
         return
 

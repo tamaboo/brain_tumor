@@ -4,10 +4,11 @@ import streamlit as st
 from components.kamus_bahasa import t
 from public.ui_halaman import (
     IC_CHIP,
-    IC_DROP,
     IC_EYE,
+    IC_GLIOMA,
     IC_LAYERS,
-    IC_NODES,
+    IC_MENINGIOMA,
+    IC_PITUITARY,
     IC_SHIELD,
     IC_TARGET,
     brain_3d,
@@ -54,13 +55,12 @@ def _apa_itu_tumor():
 
 def _subtipe_tumor():
     html(f"""
-    <div class="sec" data-aos="fade-up"><div class="h2">{t("sub.title")} <small>{t("sub.small")}</small></div>
-    <p>{t("sub.desc")}</p></div>""")
+    <div class="sec" data-aos="fade-up"><div class="h2">{t("sub.title")} <small>{t("sub.small")}</small></div></div>""")
     kolom = st.columns(3, gap="medium")
     subtipe = [
-        ("01", "glioma.tag", "class.glioma", "glioma.body", IC_NODES),
-        ("02", "mening.tag", "class.meningioma", "mening.body", IC_LAYERS),
-        ("03", "pit.tag", "class.pituitary", "pit.body", IC_DROP),
+        ("01", "glioma.tag", "class.glioma", "glioma.body", IC_GLIOMA),
+        ("02", "mening.tag", "class.meningioma", "mening.body", IC_MENINGIOMA),
+        ("03", "pit.tag", "class.pituitary", "pit.body", IC_PITUITARY),
     ]
     for i, (no, tag, judul, isi, ikon) in enumerate(subtipe):
         with kolom[i]:
