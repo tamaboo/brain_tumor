@@ -15,6 +15,9 @@ from PIL import Image
 
 from components.kamus_bahasa import get_lang, t
 from staff.auth import supabase
+from staff.ekspor_excel import buat_excel, nama_file_excel
+from staff.laporan_pdf import buat_laporan, nama_file_laporan
+from staff.penyimpanan_scan import hapus_bukti, ke_png, sha256, unduh_langsung, unggah_bukti, url_thumbnail
 from staff.validasi_mri import (
     KEPERCAYAAN_MIN,
     aturan_unggah,
@@ -72,6 +75,37 @@ TXT = {
         "pg.info": "Halaman {h} dari {n} · {total} pasien",
         "pg.note": "Simpan perubahan dulu sebelum pindah halaman, pencarian, atau jumlah baris.",
         "pg.none": "Tidak ada pasien yang cocok dengan pencarian.",
+        "pat.nofile": "❌ Citra MRI tidak ditemukan. Unggah ulang citra sebelum menyimpan.",
+        "pat.dupimg": "❌ Citra MRI ini sudah tersimpan untuk pasien {rm}. Satu citra MRI hanya boleh dipakai "
+                      "untuk satu rekam medis. Unggah citra lain.",
+        "col.del": "Hapus",
+        "pat.db.help": "💡 **Cara Edit:** Klik ganda (double-click) pada sel tabel untuk mengubah teks.\n\n"
+                       "🗑️ **Cara Hapus:** Centang kolom **Hapus** pada baris yang ingin dihapus, lalu klik "
+                       "**Simpan Perubahan Tabel**.\n\n"
+                       "📄 **Cara Download:** Centang kolom **Unduh** untuk laporan PDF, lalu klik **Download** "
+                       "di kanan atas tabel.",
+        "col.mri": "MRI",
+        "col.cam": "Grad-CAM",
+        "col.pick": "Unduh",
+        "dl.btn": "⬇️ Download",
+        "dl.title": "Konfirmasi Download",
+        "dl.step1": "**Langkah 1.** Pilih file yang ingin diunduh",
+        "dl.opt.pdf": "📄 Laporan PDF, {n} pasien yang dicentang",
+        "dl.opt.xls": "📊 Excel seluruh database, {n} pasien",
+        "dl.pdf.none": "Untuk laporan PDF, centang kolom **Unduh** di tabel terlebih dahulu.",
+        "dl.step2": "**Langkah 2.** Periksa isi file",
+        "dl.k.format": "Format",
+        "dl.k.file": "Nama file",
+        "dl.k.n": "Jumlah pasien",
+        "dl.k.isi": "Isi",
+        "dl.k.rm": "No. rekam medis",
+        "dl.isi.pdf": "Data pasien, hasil AI, MRI, Grad-CAM, penjelasan (bahasa Inggris)",
+        "dl.isi.xls": "Semua halaman, thumbnail MRI dan Grad-CAM, ringkasan diagnosis",
+        "dl.step3": "**Langkah 3.** Konfirmasi",
+        "dl.ack": "Saya memahami file ini berisi data medis rahasia pasien dan hanya akan digunakan "
+                  "untuk keperluan klinis atau akademik yang sah.",
+        "dl.wait": "Centang konfirmasi di atas untuk mengaktifkan tombol unduh.",
+        "dl.go": "⬇️ Unduh sekarang",
     },
     "en": {
         "tpl.info": "💡 **Medical input standard:** This CAD system only accepts brain MRI images "
@@ -104,6 +138,37 @@ TXT = {
         "pg.info": "Page {h} of {n} · {total} patients",
         "pg.note": "Save your changes before changing the page, search, or row count.",
         "pg.none": "No patients match your search.",
+        "pat.nofile": "❌ MRI image not found. Upload the image again before saving.",
+        "pat.dupimg": "❌ This MRI image is already stored for patient {rm}. One MRI image can only be used "
+                      "for one medical record. Upload a different image.",
+        "col.del": "Delete",
+        "pat.db.help": "💡 **How to edit:** double-click a table cell to change its text.\n\n"
+                       "🗑️ **How to delete:** tick the **Delete** column on the rows you want to remove, then "
+                       "click **Save Table Changes**.\n\n"
+                       "📄 **How to download:** tick the **Export** column for a PDF report, then click "
+                       "**Download** at the top right of the table.",
+        "col.mri": "MRI",
+        "col.cam": "Grad-CAM",
+        "col.pick": "Export",
+        "dl.btn": "⬇️ Download",
+        "dl.title": "Confirm Download",
+        "dl.step1": "**Step 1.** Choose the file to download",
+        "dl.opt.pdf": "📄 PDF report, {n} checked patient(s)",
+        "dl.opt.xls": "📊 Excel of the entire database, {n} patients",
+        "dl.pdf.none": "For a PDF report, tick the **Export** column in the table first.",
+        "dl.step2": "**Step 2.** Review the file",
+        "dl.k.format": "Format",
+        "dl.k.file": "File name",
+        "dl.k.n": "Patients",
+        "dl.k.isi": "Contents",
+        "dl.k.rm": "Medical record no.",
+        "dl.isi.pdf": "Patient data, AI result, MRI, Grad-CAM, explanation (English)",
+        "dl.isi.xls": "All pages, MRI and Grad-CAM thumbnails, diagnosis summary",
+        "dl.step3": "**Step 3.** Confirm",
+        "dl.ack": "I understand this file contains confidential patient medical data and will only be used "
+                  "for legitimate clinical or academic purposes.",
+        "dl.wait": "Tick the confirmation above to enable the download button.",
+        "dl.go": "⬇️ Download now",
     },
 }
 
@@ -177,6 +242,25 @@ def rm_sudah_ada(no_rm: str) -> bool:
     return bool(hasil.data)
 
 
+def rm_pemilik_citra(hash_mri: str) -> str | None:
+    """Nomor rekam medis yang sudah memakai citra MRI dengan hash ini (None bila belum ada)."""
+    try:
+        hasil = (supabase.table(PATIENT_TABLE).select("no_rekam_medis")
+                 .eq("hash_mri", hash_mri).limit(1).execute())
+    except Exception:
+        return None
+    return hasil.data[0]["no_rekam_medis"] if hasil.data else None
+
+
+def reset_unggahan():
+    """Setelah data tersimpan: kosongkan citra yang diunggah, heatmap, dan hasil AI agar tidak tersimpan dua kali."""
+    st.session_state["_versi_upload"] = st.session_state.get("_versi_upload", 0) + 1   # kunci uploader baru
+    for k in ("_bukti_scan", "_cam_png", "_probabilitas", "_waktu_tercatat"):
+        st.session_state.pop(k, None)
+    st.session_state["diagnosis_ai"] = ""
+    st.session_state["akurasi_ai"] = 0.0
+
+
 def catat_waktu(nama_file: str, kelas: str, detik: float):
     """Menambahkan satu pengukuran waktu proses ke response_times.csv."""
     baru = not LOG_WAKTU.exists()
@@ -214,6 +298,11 @@ def proses_mri(model, image) -> str:
     kelas = CLASS_NAMES[pred_idx]
     st.session_state.diagnosis_ai = kelas.capitalize()
     st.session_state.akurasi_ai = float(probabilities[pred_idx] * 100)
+    # Bahan bukti scan: heatmap dan probabilitas semua kelas
+    st.session_state["_cam_png"] = ke_png(overlayed_img)
+    st.session_state["_probabilitas"] = {
+        nama: round(float(p) * 100, 2) for nama, p in zip(CLASS_NAMES, probabilities)
+    }
 
     kolom_asli, kolom_cam = st.columns(2)
     kolom_asli.image(image, caption=t("pat.cap.orig"), width="stretch")
@@ -251,15 +340,33 @@ def _dialog_simpan_pasien(data: dict):
         st.table(pd.DataFrame(ringkasan.items(), columns=["", " "]).set_index(""))
         if not _tombol_konfirmasi(L("dlg.save.yes")):
             return
+        bukti = st.session_state.get("_bukti_scan")
+        if not bukti:
+            st.error(L("pat.nofile"))
+            return
         try:
             if rm_sudah_ada(data["no_rekam_medis"]):            # data lama tidak boleh tertimpa
                 st.error(L("pat.dup", rm=data["no_rekam_medis"]))
                 return
-            supabase.table(PATIENT_TABLE).insert(data).execute()
+            rm_lain = rm_pemilik_citra(sha256(bukti["mri"]))      # citra yang sama tidak boleh dipakai dua kali
+            if rm_lain:
+                st.error(L("pat.dupimg", rm=rm_lain))
+                return
+            # 1) unggah citra MRI asli + Grad-CAM ke Supabase Storage
+            kolom_bukti = unggah_bukti(data["no_rekam_medis"], bukti["mri"], bukti["nama"], bukti["cam"])
         except Exception as e:
+            st.error(t("pat.fail", e=e))
+            return
+        try:
+            # 2) simpan data pasien beserta path, hash, dan probabilitas
+            supabase.table(PATIENT_TABLE).insert(
+                {**data, **kolom_bukti, "probabilitas": bukti["prob"]}).execute()
+        except Exception as e:
+            hapus_bukti([kolom_bukti["path_mri"], kolom_bukti["path_gradcam"]])   # jangan tinggalkan file yatim
             # Cadangan: database tetap menolak duplikat lewat unique constraint
             st.error(L("pat.dup", rm=data["no_rekam_medis"]) if adalah_rm_ganda(e) else t("pat.fail", e=e))
             return
+        reset_unggahan()                                        # citra dan hasil AI hilang dari layar
         _selesai(t("pat.ok", nama=data["nama_lengkap"]))
 
     _dialog()
@@ -296,14 +403,21 @@ def formulir_pasien():
 
 def _terapkan_perubahan(df: pd.DataFrame, perubahan: dict):
     """Menjalankan hapus, ubah, dan tambah baris ke database (urutan ini agar indeks tetap cocok)."""
+    def _kolom_db(baris: dict) -> dict:
+        """Kolom gambar (thumbnail) hanya untuk tampilan, tidak dikirim ke database."""
+        return {k: v for k, v in baris.items() if k in KOLOM_TAMPIL}
+
     for idx in perubahan.get("deleted_rows", []):
-        rm = df.iloc[idx]["no_rekam_medis"]
-        supabase.table(PATIENT_TABLE).delete().eq("no_rekam_medis", rm).execute()
+        baris = df.iloc[idx]
+        supabase.table(PATIENT_TABLE).delete().eq("no_rekam_medis", baris["no_rekam_medis"]).execute()
+        hapus_bukti([baris.get("path_mri"), baris.get("path_gradcam")])   # citra ikut dihapus
     for idx, data_baru in perubahan.get("edited_rows", {}).items():
         rm = df.iloc[int(idx)]["no_rekam_medis"]
-        supabase.table(PATIENT_TABLE).update(data_baru).eq("no_rekam_medis", rm).execute()
+        data_baru = _kolom_db(data_baru)
+        if data_baru:
+            supabase.table(PATIENT_TABLE).update(data_baru).eq("no_rekam_medis", rm).execute()
     for baris_baru in perubahan.get("added_rows", []):
-        supabase.table(PATIENT_TABLE).insert(baris_baru).execute()
+        supabase.table(PATIENT_TABLE).insert(_kolom_db(baris_baru)).execute()
 
 
 def _dialog_perubahan_tabel(df: pd.DataFrame, perubahan: dict):
@@ -347,6 +461,17 @@ def _dialog_perubahan_tabel(df: pd.DataFrame, perubahan: dict):
 UKURAN_HALAMAN = [10, 25, 50]
 KOLOM_TAMPIL = ["no_rekam_medis", "nama_lengkap", "usia", "jenis_kelamin", "tanggal_daftar",
                 "diagnosis_tumor", "kepercayaan_ai", "tanggal_scan", "scanned_by"]   # kolom id disembunyikan
+# Hasil AI adalah bukti: tidak boleh diubah manual lewat tabel
+KOLOM_TERKUNCI = ["img_mri", "img_gradcam", "diagnosis_tumor", "kepercayaan_ai", "tanggal_scan", "scanned_by"]
+KOLOM_PILIH = "pilih"                                           # centang untuk laporan PDF, tidak disimpan ke DB
+KOLOM_HAPUS = "hapus"                                           # centang untuk menghapus baris, tidak disimpan ke DB
+
+# Tombol "Download as CSV" bawaan tabel disembunyikan; diganti tombol Download dengan konfirmasi
+CSS_SEMBUNYIKAN_CSV = """
+<style>
+[data-testid="stElementToolbarButton"]:has(button[aria-label^="Download as CSV"]) {display: none;}
+</style>
+"""
 
 
 def _reset_halaman():
@@ -358,11 +483,104 @@ def _ganti_halaman(arah: int):
     st.session_state["_hal_pasien"] = st.session_state.get("_hal_pasien", 1) + arah
 
 
+def _baris_dihapus(perubahan: dict) -> list[int]:
+    return sorted(int(i) for i, d in perubahan.get("edited_rows", {}).items() if d.get(KOLOM_HAPUS))
+
+
+def _perubahan_data(perubahan: dict) -> dict:
+    """Ubah state editor menjadi perubahan data: kolom Hapus = baris dihapus, kolom Unduh diabaikan."""
+    hapus = _baris_dihapus(perubahan)
+    ubah = {i: {k: v for k, v in d.items() if k in KOLOM_TAMPIL}
+            for i, d in perubahan.get("edited_rows", {}).items() if int(i) not in hapus}
+    return {
+        "edited_rows": {i: d for i, d in ubah.items() if d},
+        "added_rows": [{k: v for k, v in b.items() if k in KOLOM_TAMPIL}
+                       for b in perubahan.get("added_rows", []) if not b.get(KOLOM_HAPUS)],
+        "deleted_rows": hapus,
+    }
+
+
+def _baris_dicentang(df: pd.DataFrame, perubahan: dict) -> pd.DataFrame:
+    hapus = set(_baris_dihapus(perubahan))
+    idx = sorted(int(i) for i, d in perubahan.get("edited_rows", {}).items()
+                 if d.get(KOLOM_PILIH) and int(i) not in hapus)
+    return df.iloc[idx]
+
+
+def _baris_bersih(baris: dict) -> dict:
+    """NaN dari pandas diubah menjadi None agar mudah dibaca modul PDF."""
+    return {k: (None if isinstance(v, float) and np.isnan(v) else v) for k, v in baris.items()}
+
+
+def _reset_dialog_unduh():
+    """Setiap kali popup dibuka, pilihan dan centang konfirmasi dimulai dari awal."""
+    for k in ("dl_jenis", "dl_setuju"):
+        st.session_state.pop(k, None)
+
+
+def _dialog_unduh(terpilih: pd.DataFrame, semua: pd.DataFrame):
+    """Konfirmasi download 3 langkah: pilih file, periksa isi, centang persetujuan. Baru setelah itu bisa diunduh."""
+    pengguna = st.session_state.get("current_user", "") or "-"
+    kolom_asli = [k for k in semua.columns if k not in ("img_mri", "img_gradcam", KOLOM_PILIH, KOLOM_HAPUS)]
+    terpilih = terpilih[kolom_asli].copy()
+    semua = semua[kolom_asli].copy()
+    daftar_rm = [str(r) for r in terpilih["no_rekam_medis"]]
+
+    def _buat_pdf() -> bytes:                                   # dijalankan saat tombol unduh diklik
+        baris = [_baris_bersih(r) for r in terpilih.to_dict("records")]
+        paths = {r.get(k) for r in baris for k in ("path_mri", "path_gradcam")}
+        gambar = {p: unduh_langsung(p) for p in paths if isinstance(p, str)}
+        return buat_laporan(baris, gambar, pengguna)
+
+    def _buat_excel() -> bytes:
+        return buat_excel(semua, pengguna, loader=unduh_langsung)
+
+    @st.dialog(L("dl.title"), width="medium")
+    def _dialog():
+        # Langkah 1: pilih file
+        st.markdown(L("dl.step1"))
+        opsi = (["pdf"] if daftar_rm else []) + ["excel"]
+        jenis = st.radio(
+            L("dl.step1"), opsi, key="dl_jenis", label_visibility="collapsed",
+            format_func=lambda o: L("dl.opt.pdf", n=len(daftar_rm)) if o == "pdf" else L("dl.opt.xls", n=len(semua)),
+        )
+        if not daftar_rm:
+            st.caption(L("dl.pdf.none"))
+
+        # Langkah 2: ringkasan isi file
+        st.markdown(L("dl.step2"))
+        if jenis == "pdf":
+            nama, data, mime = nama_file_laporan(daftar_rm), _buat_pdf, "application/pdf"
+            rincian = {L("dl.k.format"): "PDF", L("dl.k.file"): nama, L("dl.k.n"): len(daftar_rm),
+                       L("dl.k.rm"): ", ".join(daftar_rm), L("dl.k.isi"): L("dl.isi.pdf")}
+        else:
+            nama, data = nama_file_excel(), _buat_excel
+            mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            rincian = {L("dl.k.format"): "Excel (.xlsx)", L("dl.k.file"): nama, L("dl.k.n"): len(semua),
+                       L("dl.k.isi"): L("dl.isi.xls")}
+        st.table(pd.DataFrame({" ": [str(v) for v in rincian.values()]}, index=list(rincian.keys())))
+
+        # Langkah 3: persetujuan; tombol unduh terkunci sampai dicentang
+        st.markdown(L("dl.step3"))
+        setuju = st.checkbox(L("dl.ack"), key="dl_setuju")
+        if not setuju:
+            st.caption(L("dl.wait"))
+
+        batal, unduh = st.columns(2)
+        if batal.button(L("dlg.cancel"), width="stretch", key="dl_batal"):
+            st.rerun()
+        unduh.download_button(L("dl.go"), data, file_name=nama, mime=mime, type="primary",
+                              width="stretch", disabled=not setuju, on_click="ignore", key="dl_unduh")
+
+    _dialog()
+
+
 def editor_database():
     """Tabel pasien dengan pencarian dan pagination; dapat diedit, ditambah, dan dihapus lewat popup konfirmasi."""
     st.divider()
     st.markdown(t("pat.db.title"))
-    st.info(t("pat.db.help"))
+    st.info(L("pat.db.help"))
+    st.markdown(CSS_SEMBUNYIKAN_CSV, unsafe_allow_html=True)
     try:
         response = supabase.table(PATIENT_TABLE).select("*").order("no_rekam_medis").execute()
     except Exception as e:
@@ -373,9 +591,10 @@ def editor_database():
         return
 
     semua = pd.DataFrame(response.data)
+    semua_lengkap = semua                                       # untuk Excel (tanpa filter pencarian)
 
-    # --- pencarian + jumlah baris per halaman ---
-    k_cari, k_ukuran = st.columns([3, 1])
+    # --- pencarian + jumlah baris per halaman + tombol download ---
+    k_cari, k_ukuran, k_unduh = st.columns([3, 1, 1], vertical_alignment="bottom")
     cari = k_cari.text_input(L("pg.search"), key="cari_pasien", on_change=_reset_halaman,
                              placeholder=L("pg.search")).strip().lower()
     ukuran = k_ukuran.selectbox(L("pg.size"), UKURAN_HALAMAN, key="ukuran_pasien", on_change=_reset_halaman)
@@ -397,8 +616,36 @@ def editor_database():
 
     # kunci editor memuat halaman, pencarian, dan ukuran supaya editan satu halaman tidak bocor ke halaman lain
     kunci = f"editor_db_{st.session_state.get('_versi_editor', 0)}_{hal}_{ukuran}_{abs(hash(cari))}"
-    urutan = [k for k in KOLOM_TAMPIL if k in df.columns]
-    st.data_editor(df, num_rows="dynamic", width="stretch", hide_index=True, key=kunci, column_order=urutan)
+    df[KOLOM_HAPUS] = False
+    df[KOLOM_PILIH] = False
+    urutan = [KOLOM_HAPUS, KOLOM_PILIH] + [k for k in KOLOM_TAMPIL if k in df.columns]
+    if "path_mri" in df.columns:                                # thumbnail bukti scan
+        paths = [p for p in pd.concat([df["path_mri"], df["path_gradcam"]]) if isinstance(p, str)]
+        urls = url_thumbnail(tuple(paths))
+        df["img_mri"] = df["path_mri"].map(lambda p: urls.get(p) if isinstance(p, str) else None)
+        df["img_gradcam"] = df["path_gradcam"].map(lambda p: urls.get(p) if isinstance(p, str) else None)
+        urutan = [KOLOM_HAPUS, KOLOM_PILIH, "img_mri", "img_gradcam"] + urutan[2:]
+    st.data_editor(
+        df,
+        num_rows="add",                                         # hapus lewat kolom Hapus, bukan centang bawaan
+        width="stretch",
+        hide_index=True,
+        key=kunci,
+        column_order=urutan,
+        row_height=64,
+        disabled=[k for k in KOLOM_TERKUNCI if k in df.columns],
+        column_config={
+            KOLOM_HAPUS: st.column_config.CheckboxColumn(f"🗑️ {L('col.del')}", default=False, width=95),
+            KOLOM_PILIH: st.column_config.CheckboxColumn(f"📄 {L('col.pick')}", default=False, width=95),
+            "img_mri": st.column_config.ImageColumn(L("col.mri"), width="small"),
+            "img_gradcam": st.column_config.ImageColumn(L("col.cam"), width="small"),
+        },
+    )
+    perubahan = st.session_state.get(kunci, {})
+
+    with k_unduh:                                               # tombol di baris pencarian, di atas tabel
+        if st.button(L("dl.btn"), width="stretch", key="buka_unduh", on_click=_reset_dialog_unduh):
+            _dialog_unduh(_baris_dicentang(df, perubahan), semua_lengkap)
 
     # --- navigasi halaman ---
     k_prev, k_info, k_next = st.columns([1, 2, 1], vertical_alignment="center")
@@ -413,7 +660,7 @@ def editor_database():
     if not st.button(t("pat.savechg"), type="primary"):
         return
 
-    perubahan = st.session_state[kunci]
+    perubahan = _perubahan_data(perubahan)
     if not any(perubahan.get(k) for k in ("added_rows", "edited_rows", "deleted_rows")):
         st.info(L("pat.nochg"))
         return
@@ -431,6 +678,13 @@ def _proses_unggahan(model, uploaded_file):
         st.warning(f"⚠️ {pesan(item)}")
 
     kelas = proses_mri(model, image)
+    # Citra asli disimpan apa adanya (byte unggahan) sebagai bukti
+    st.session_state["_bukti_scan"] = {
+        "mri": uploaded_file.getvalue(),
+        "nama": uploaded_file.name,
+        "cam": st.session_state["_cam_png"],
+        "prob": st.session_state["_probabilitas"],
+    }
     detik = time.perf_counter() - mulai                         # validasi + prediksi + Grad-CAM
     st.caption(L("pat.time", s=detik))
     id_file = getattr(uploaded_file, "file_id", uploaded_file.name)
@@ -468,7 +722,8 @@ def tampilkan_manajemen_pasien():
         tampilkan_template_mri()
         st.divider()
         st.caption(aturan_unggah())
-        uploaded_file = st.file_uploader(t("pat.upload"), type=None, key="mri_upload")
+        uploaded_file = st.file_uploader(t("pat.upload"), type=None,
+                                         key=f"mri_upload_{st.session_state.get('_versi_upload', 0)}")
         # st.stop() sengaja tidak dipakai karena ikut menyembunyikan tabel pasien di bawah
         if uploaded_file is not None:
             _proses_unggahan(model, uploaded_file)
