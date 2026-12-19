@@ -148,6 +148,8 @@ with st.container():
     pulihkan_sesi()
     sinkronkan_cookie()
 
+    if st.query_params.get("diag") == "1":                # diagnosis login: buka URL dengan ?diag=1
+        st.info(f"🔍 Diagnosis sesi: {st.session_state.get('_sesi_diag', '-')}")
     if st.session_state.get("_sesi_err"):
         st.warning(t("auth.session_warn", e=st.session_state.pop("_sesi_err")))
     if st.session_state.pop("_toast_logout", False):

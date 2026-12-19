@@ -113,32 +113,48 @@ def buat_sesi(username: str):
         st.session_state["_sesi_err"] = str(e)
 
 
+def _diag(teks: str):
+    """Alasan login tidak dipulihkan. Tampil di layar bila URL diberi ?diag=1 (tanpa token atau kunci)."""
+    st.session_state["_sesi_diag"] = teks
+
+
 def pulihkan_sesi():
     """Dipanggil di awal app.py: memulihkan login bila browser membawa cookie sesi yang valid."""
     if st.session_state.get("logged_in"):
+        _diag("Sudah login di sesi ini (tidak perlu dipulihkan).")
         return
     try:
-        tok = st.context.cookies.get(COOKIE)
-    except Exception:
-        return                                       # st.context membutuhkan Streamlit >= 1.37
+        cookies = st.context.cookies
+        tok = cookies.get(COOKIE)
+    except Exception as e:
+        _diag(f"st.context.cookies tidak tersedia: {type(e).__name__}: {e}")
+        return
     if not tok:
+        nama = ", ".join(sorted(cookies.keys())) or "(tidak ada cookie sama sekali)"
+        _diag(f"Cookie '{COOKIE}' tidak diterima server. Cookie yang terbaca: {nama}")
         return
     try:
         r = supabase.table(SESSION_TABLE).select("*").eq("token_hash", _hash_token(tok)).limit(1).execute()
         if not r.data:
+            _diag(f"Cookie diterima, tetapi token tidak ditemukan di tabel {SESSION_TABLE} "
+                  "(sudah logout, kedaluwarsa, atau SELECT ditolak RLS).")
             return
         sesi = r.data[0]
         kedaluwarsa = datetime.fromisoformat(str(sesi["expires_at"]).replace("Z", "+00:00"))
         if kedaluwarsa < datetime.now(timezone.utc):
             supabase.table(SESSION_TABLE).delete().eq("token_hash", sesi["token_hash"]).execute()
+            _diag("Sesi sudah kedaluwarsa.")
             return
         ur = supabase.table(USER_TABLE).select("*").eq("username", sesi["username"]).limit(1).execute()
         if not ur.data or ur.data[0].get("is_active") is False:
+            _diag("Akun tidak ditemukan atau dinonaktifkan.")
             return
         _terapkan_sesi(ur.data[0])
         st.session_state["_tok"] = tok
-    except Exception:
-        return
+        _diag("Login berhasil dipulihkan dari cookie.")
+    except Exception as e:
+        _diag(f"Gagal membaca sesi dari database: {type(e).__name__}: {e}")
+        st.session_state["_sesi_err"] = str(e)
 
 
 def sinkronkan_cookie():
