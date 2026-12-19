@@ -5,7 +5,6 @@ dan chatbot melayang. Logika tiap halaman ada di folder components/, public/ dan
 Jalankan dengan:  python -m streamlit run app.py
 """
 import streamlit as st
-import streamlit.components.v1 as stc
 
 from components.chatbot import tampilkan_chatbot_floating
 from components.header import tampilkan_header, tampilkan_splash
@@ -24,6 +23,7 @@ from staff.auth import (
     login_user,
     logout_user,
     pulihkan_sesi,
+    sesi_sedang_dicek,
     sinkronkan_cookie,
 )
 from staff.login_ui import tampilkan_login
@@ -73,20 +73,6 @@ GLOBAL_CSS = """
 </style>
 """
 
-# Setelah login, tab Medical Staff Area tetap terbuka walaupun halaman dimuat ulang
-TAB_KEEPER_JS = """
-<script>
-    const tabs = window.parent.document.querySelectorAll('button[data-baseweb="tab"]');
-    if (tabs.length >= 3 && sessionStorage.getItem("stay_in_medic") === "true") {
-        tabs[2].click();
-    }
-    if (tabs.length >= 3) {
-        tabs[0].onclick = () => sessionStorage.setItem("stay_in_medic", "false");
-        tabs[1].onclick = () => sessionStorage.setItem("stay_in_medic", "false");
-        tabs[2].onclick = () => sessionStorage.setItem("stay_in_medic", "true");
-    }
-</script>
-"""
 
 
 # ==============================================================================
@@ -104,6 +90,12 @@ def nama_tampilan(role: str) -> str:
 def render_area_medis():
     """Form login bila belum masuk; bila sudah, bar status dan sub-tab sesuai peran."""
     if not st.session_state.get("logged_in", False):
+        if sesi_sedang_dicek():                         # tunggu sebentar agar form login tidak berkedip
+            st.info(t("auth.checking"))
+            if st.button(t("auth.skipcheck"), key="lewati_cek_sesi"):
+                st.session_state["_lewati_cek_sesi"] = True
+                st.rerun()
+            return
         tampilkan_login(login_user)
         return
 
@@ -145,8 +137,7 @@ st.markdown(GLOBAL_CSS, unsafe_allow_html=True)
 with st.container():
     tampilkan_splash()
     init_auth_state()
-    pulihkan_sesi()
-    sinkronkan_cookie()
+    pulihkan_sesi(sinkronkan_cookie())                  # cookie dibaca di browser (wajib di Streamlit Cloud)
 
     if st.query_params.get("diag") == "1":                # diagnosis login: buka URL dengan ?diag=1
         st.info(f"🔍 Diagnosis sesi: {st.session_state.get('_sesi_diag', '-')}")
@@ -157,7 +148,12 @@ with st.container():
 
     tampilkan_header()
 
-tab_edukasi, tab_panduan, tab_medis = st.tabs([t("tab.home"), t("tab.guide"), t("tab.medic")])
+# Setelah login (atau login dipulihkan saat refresh), tab Medical Staff Area langsung terbuka
+label_tab = [t("tab.home"), t("tab.guide"), t("tab.medic")]
+masuk = bool(st.session_state.get("logged_in"))
+tab_edukasi, tab_panduan, tab_medis = st.tabs(
+    label_tab, default=label_tab[2] if masuk else None,
+    key=f"tab_utama_{int(masuk)}")                      # kunci baru saat status login berubah agar default dipakai
 
 with tab_edukasi:
     tampilkan_edukasi()
@@ -167,6 +163,3 @@ with tab_medis:
     render_area_medis()
 
 tampilkan_chatbot_floating()
-
-if st.session_state.get("logged_in", False):
-    stc.html(TAB_KEEPER_JS, height=0, width=0)

@@ -88,6 +88,8 @@ TEXT = {
         "login.note": "Khusus tenaga medis berwenang",
         "auth.dberr": "Gagal terhubung ke database: {e}",
         "app.connected": "Terkoneksi sebagai", "app.logout": "Logout",
+        "auth.checking": "⏳ Memeriksa sesi login...",
+        "auth.skipcheck": "Tampilkan form login",
         # manajemen pasien
         "pat.title": "👥 Manajemen Data & Pemindaian MRI",
         "pat.intro": "Tambahkan rekam medis baru, pindai citra MRI secara langsung, dan simpan hasil diagnosis permanen ke Supabase.",
@@ -197,6 +199,8 @@ TEXT = {
         "login.note": "Authorized medical personnel only",
         "auth.dberr": "Failed to connect to the database: {e}",
         "app.connected": "Connected as", "app.logout": "Log out",
+        "auth.checking": "⏳ Checking your login session...",
+        "auth.skipcheck": "Show the login form",
         "pat.title": "👥 Patient Data Management & MRI Scanning",
         "pat.intro": "Add new medical records, scan MRI images directly, and permanently save diagnosis results to Supabase.",
         "pat.expander": "➕ Add Medical Record & Scan New Patient MRI",

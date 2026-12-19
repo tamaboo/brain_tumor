@@ -91,6 +91,10 @@ components.v1 = v1
 st.components = components
 sys.modules["streamlit.components"] = components
 sys.modules["streamlit.components.v1"] = v1
+v2 = types.ModuleType("streamlit.components.v2")      # komponen cookie sesi (staff/auth.py)
+v2.component = lambda *a, **k: (lambda **kw: types.SimpleNamespace(token=None))
+components.v2 = v2
+sys.modules["streamlit.components.v2"] = v2
 
 # --- TensorFlow / Keras (the model is not part of the unit tests)
 sys.modules["tensorflow"] = types.ModuleType("tensorflow")

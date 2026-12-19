@@ -11,7 +11,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 import streamlit as st
-import streamlit.components.v1 as stc
+import streamlit.components.v2 as stc2
 from supabase import Client, create_client
 
 from components.kamus_bahasa import t
@@ -118,25 +118,77 @@ def _diag(teks: str):
     st.session_state["_sesi_diag"] = teks
 
 
-def pulihkan_sesi():
-    """Dipanggil di awal app.py: memulihkan login bila browser membawa cookie sesi yang valid."""
+# Komponen browser untuk cookie sesi.
+# Streamlit Community Cloud menyaring cookie buatan aplikasi sebelum sampai ke server, sehingga
+# st.context.cookies selalu kosong di sana. Komponen ini membaca cookie langsung di browser lalu
+# mengirim token ke Python, dan juga menulis atau menghapus cookie saat login/logout.
+_JS_SESI = """
+export default function(component) {
+  const { data, setStateValue } = component;
+  const nama = data.nama, aksi = data.aksi || {};
+  const sec = location.protocol === 'https:' ? '; Secure' : '';
+  if (aksi.set) {
+    document.cookie = nama + '=' + aksi.set + '; path=/; max-age=' + aksi.max_age + '; SameSite=Lax' + sec;
+  }
+  if (aksi.clear) {
+    document.cookie = nama + '=; path=/; max-age=0; SameSite=Lax' + sec;
+  }
+  const isi = document.cookie.split('; ').find((c) => c.startsWith(nama + '='));
+  setStateValue('token', isi ? decodeURIComponent(isi.slice(nama.length + 1)) : '');
+}
+"""
+_komponen_sesi = stc2.component("ns_sesi_cookie", js=_JS_SESI)
+
+
+def sinkronkan_cookie() -> str | None:
+    """Dipanggil di awal app.py setiap run.
+
+    Menulis cookie baru (setelah login) atau menghapusnya (setelah logout), lalu mengembalikan
+    token yang tersimpan di browser: string token, '' bila tidak ada, None bila browser belum melapor.
+    """
+    aksi = {}
+    tok_baru = st.session_state.pop("_new_cookie", None)
+    if tok_baru:
+        aksi = {"set": tok_baru, "max_age": SESSION_JAM * 3600}
+    if st.session_state.pop("_clear_cookie", False):
+        aksi = {"clear": True}
+    hasil = _komponen_sesi(key="ns_sesi_cookie", data={"nama": COOKIE, "aksi": aksi},
+                           default={"token": None}, on_token_change=lambda: None, height=0)
+    return hasil.token
+
+
+def sesi_sedang_dicek() -> bool:
+    """True selama browser belum melaporkan cookie (sepersekian detik setelah halaman dibuka)."""
+    return not st.session_state.get("_sesi_dicek") and not st.session_state.get("_lewati_cek_sesi")
+
+
+def pulihkan_sesi(tok_browser: str | None = None):
+    """Memulihkan login dari cookie sesi. Hanya dicoba sekali per sesi browser (per refresh)."""
     if st.session_state.get("logged_in"):
         _diag("Sudah login di sesi ini (tidak perlu dipulihkan).")
+        st.session_state["_sesi_dicek"] = True
         return
+    if st.session_state.get("_sesi_dicek"):
+        return                                       # sudah dicek; setelah logout jangan login otomatis lagi
+
+    tok = None
     try:
-        cookies = st.context.cookies
-        tok = cookies.get(COOKIE)
-    except Exception as e:
-        _diag(f"st.context.cookies tidak tersedia: {type(e).__name__}: {e}")
-        return
+        tok = st.context.cookies.get(COOKIE)         # bekerja di localhost
+    except Exception:
+        pass
     if not tok:
-        nama = ", ".join(sorted(cookies.keys())) or "(tidak ada cookie sama sekali)"
-        _diag(f"Cookie '{COOKIE}' tidak diterima server. Cookie yang terbaca: {nama}")
+        if tok_browser is None:
+            _diag("Menunggu browser mengirim cookie...")
+            return                                   # dicek lagi saat komponen melapor
+        tok = tok_browser                            # bekerja di Streamlit Community Cloud
+    st.session_state["_sesi_dicek"] = True
+    if not tok:
+        _diag(f"Tidak ada cookie '{COOKIE}' di browser (belum login atau sudah logout).")
         return
     try:
         r = supabase.table(SESSION_TABLE).select("*").eq("token_hash", _hash_token(tok)).limit(1).execute()
         if not r.data:
-            _diag(f"Cookie diterima, tetapi token tidak ditemukan di tabel {SESSION_TABLE} "
+            _diag(f"Cookie ada, tetapi token tidak ditemukan di tabel {SESSION_TABLE} "
                   "(sudah logout, kedaluwarsa, atau SELECT ditolak RLS).")
             return
         sesi = r.data[0]
@@ -155,21 +207,6 @@ def pulihkan_sesi():
     except Exception as e:
         _diag(f"Gagal membaca sesi dari database: {type(e).__name__}: {e}")
         st.session_state["_sesi_err"] = str(e)
-
-
-def sinkronkan_cookie():
-    """Dipanggil di app.py setiap run: menulis atau menghapus cookie sesi di browser."""
-    tok = st.session_state.pop("_new_cookie", None)
-    if tok:
-        detik = SESSION_JAM * 3600
-        stc.html(f"""<script>
-        const p = window.parent, sec = p.location.protocol === 'https:' ? '; Secure' : '';
-        p.document.cookie = "{COOKIE}={tok}; path=/; max-age={detik}; SameSite=Lax" + sec;
-        </script>""", height=0)
-    if st.session_state.pop("_clear_cookie", False):
-        stc.html(f"""<script>
-        window.parent.document.cookie = "{COOKIE}=; path=/; max-age=0; SameSite=Lax";
-        </script>""", height=0)
 
 
 def hapus_sesi_user(username: str):
