@@ -79,6 +79,8 @@ TXT = {
         "pat.dupimg": "❌ Citra MRI ini sudah tersimpan untuk pasien {rm}. Satu citra MRI hanya boleh dipakai "
                       "untuk satu rekam medis. Unggah citra lain.",
         "col.del": "Hapus",
+        "pat.storage_err": "⚠️ Gambar tidak bisa dimuat dari Supabase Storage ({e}). Periksa SUPABASE_KEY di "
+                           "Secrets Streamlit Cloud: harus kunci secret (sb_secret_...) yang masih aktif.",
         "pat.db.help": "💡 **Cara Edit:** Klik ganda (double-click) pada sel tabel untuk mengubah teks.\n\n"
                        "🗑️ **Cara Hapus:** Centang kolom **Hapus** pada baris yang ingin dihapus, lalu klik "
                        "**Simpan Perubahan Tabel**.\n\n"
@@ -142,6 +144,8 @@ TXT = {
         "pat.dupimg": "❌ This MRI image is already stored for patient {rm}. One MRI image can only be used "
                       "for one medical record. Upload a different image.",
         "col.del": "Delete",
+        "pat.storage_err": "⚠️ Images could not be loaded from Supabase Storage ({e}). Check SUPABASE_KEY in "
+                           "Streamlit Cloud Secrets: it must be an active secret key (sb_secret_...).",
         "pat.db.help": "💡 **How to edit:** double-click a table cell to change its text.\n\n"
                        "🗑️ **How to delete:** tick the **Delete** column on the rows you want to remove, then "
                        "click **Save Table Changes**.\n\n"
@@ -621,7 +625,9 @@ def editor_database():
     urutan = [KOLOM_HAPUS, KOLOM_PILIH] + [k for k in KOLOM_TAMPIL if k in df.columns]
     if "path_mri" in df.columns:                                # thumbnail bukti scan
         paths = [p for p in pd.concat([df["path_mri"], df["path_gradcam"]]) if isinstance(p, str)]
-        urls = url_thumbnail(tuple(paths))
+        urls, err_storage = url_thumbnail(tuple(paths))
+        if err_storage:
+            st.warning(L("pat.storage_err", e=err_storage))
         df["img_mri"] = df["path_mri"].map(lambda p: urls.get(p) if isinstance(p, str) else None)
         df["img_gradcam"] = df["path_gradcam"].map(lambda p: urls.get(p) if isinstance(p, str) else None)
         urutan = [KOLOM_HAPUS, KOLOM_PILIH, "img_mri", "img_gradcam"] + urutan[2:]

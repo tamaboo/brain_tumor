@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import time
 import uuid
 from pathlib import Path
 
@@ -48,6 +49,17 @@ def ke_png(img) -> bytes:
 
 def _bucket():
     return supabase.storage.from_(BUCKET)
+
+
+def _coba_ulang(fungsi, *args, percobaan: int = 3):
+    """Ulangi panggilan Storage bila gagal sesaat (koneksi putus setelah server lama idle, timeout)."""
+    for i in range(percobaan):
+        try:
+            return fungsi(*args)
+        except Exception:
+            if i == percobaan - 1:
+                raise
+            time.sleep(0.6 * (i + 1))
 
 
 def unggah_bukti(no_rm: str, mri_bytes: bytes, nama_file_asli: str, gradcam_png: bytes) -> dict:
@@ -86,22 +98,32 @@ def hapus_bukti(paths) -> None:
 
 
 @st.cache_data(ttl=MASA_URL - 300, show_spinner=False)
-def url_thumbnail(paths: tuple) -> dict:
-    """Signed URL untuk banyak file sekaligus (satu request). {path: url}."""
+def _url_thumbnail(paths: tuple) -> tuple[dict, list]:
+    """Signed URL untuk banyak file sekaligus. Error dilempar agar kegagalan TIDAK ikut tersimpan di cache."""
     paths = [p for p in paths if p]
     if not paths:
-        return {}
+        return {}, []
+    hasil = _coba_ulang(_bucket().create_signed_urls, paths, MASA_URL)
+    urls = {h["path"]: h["signedURL"] for h in hasil if not h.get("error") and h.get("signedURL")}
+    gagal = [f"{h.get('path')}: {h.get('error')}" for h in hasil if h.get("error")]
+    if paths and not urls:                      # semua gagal: jangan di-cache
+        raise RuntimeError("; ".join(gagal[:3]) or "Storage tidak mengembalikan URL")
+    return urls, gagal
+
+
+def url_thumbnail(paths: tuple) -> tuple[dict, str | None]:
+    """Mengembalikan ({path: url}, pesan_error). pesan_error None bila semua berhasil."""
     try:
-        hasil = _bucket().create_signed_urls(paths, MASA_URL)
-    except Exception:
-        return {}
-    return {h["path"]: h["signedURL"] for h in hasil if not h.get("error")}
+        urls, gagal = _url_thumbnail(paths)
+    except Exception as e:
+        return {}, f"{type(e).__name__}: {e}"
+    return urls, (f"{len(gagal)} file gagal dimuat, contoh: {gagal[0]}" if gagal else None)
 
 
 @st.cache_data(ttl=600, show_spinner=False)
 def unduh(path: str) -> bytes | None:
     try:
-        return _bucket().download(path)
+        return _coba_ulang(_bucket().download, path)
     except Exception:
         return None
 
@@ -109,6 +131,6 @@ def unduh(path: str) -> bytes | None:
 def unduh_langsung(path: str) -> bytes | None:
     """Tanpa cache Streamlit. Aman dipanggil dari callable download_button (berjalan di thread terpisah)."""
     try:
-        return _bucket().download(path)
+        return _coba_ulang(_bucket().download, path)
     except Exception:
         return None
